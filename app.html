@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>window.NX_VERSION=208</script>
+<script>window.NX_VERSION=209</script>
 <script data-boot>(function(){var bad=[];addEventListener("error",function(e){bad.push(e.message)});addEventListener("unhandledrejection",function(e){bad.push(String(e.reason&&e.reason.message||e.reason))});
 setTimeout(function(){var a=document.querySelector("#app > .auth");if(a&&/^Connecting/.test(a.textContent)){a.style.cssText="font:18px system-ui,sans-serif;color:#fff;padding:40px;max-width:560px;line-height:1.5";a.textContent="NEXUS couldn't start on this device."+(bad[0]?" The error was: "+bad[0]:" No error was reported; the connection may be blocked.")+" Send this message to whoever gave you NEXUS."}},12000)})();</script>
 <meta charset="utf-8">
@@ -3276,6 +3276,10 @@ function settings(){
   style0=JSON.stringify(d.nstyle);   // Save Changes also saves the name style, but only if it was changed
 }
 
+// says so once, the first time a new version runs on this device
+(()=>{const v=window.NX_VERSION;if(!v||v<209)return;try{if(+localStorage.getItem("nx-seen-ver")>=v)return;localStorage.setItem("nx-seen-ver",v)}catch(e){return}
+  const b=E("button",{id:"nxupd",style:"position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3000;padding:12px 20px;border:0;border-radius:999px;background:#23a55a;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px #0006",text:"NEXUS updated to version "+v+" \u2713",onclick:()=>b.remove()});
+  document.body.append(b);setTimeout(()=>b.remove(),12000)})();
 applySeason();applyLook();boot();
 </script>
 </body>
