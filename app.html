@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>window.NX_VERSION=209</script>
+<script>window.NX_VERSION=210</script>
 <script data-boot>(function(){var bad=[];addEventListener("error",function(e){bad.push(e.message)});addEventListener("unhandledrejection",function(e){bad.push(String(e.reason&&e.reason.message||e.reason))});
 setTimeout(function(){var a=document.querySelector("#app > .auth");if(a&&/^Connecting/.test(a.textContent)){a.style.cssText="font:18px system-ui,sans-serif;color:#fff;padding:40px;max-width:560px;line-height:1.5";a.textContent="NEXUS couldn't start on this device."+(bad[0]?" The error was: "+bad[0]:" No error was reported; the connection may be blocked.")+" Send this message to whoever gave you NEXUS."}},12000)})();</script>
 <meta charset="utf-8">
@@ -795,7 +795,7 @@ body:not(:has(#mbody)) #mbar,body:not(:has(#mbody)) #spdock{visibility:hidden;po
       const o = seenVaults[a] = seenVaults[a] || {}; if (!o[r.uid] || JSON.parse(o[r.uid].b).v < r.body.v) o[r.uid] = d; return;
     }
     if (!live) return;
-    if (kind === "g" || kind === "rx" || kind === "seen" || kind === "call" || kind === "fr" || kind === "dm" || kind === "gdm" || kind === "game") return modNet(kind, a, c3, d, topic);
+    if (kind === "g" || kind === "rx" || kind === "seen" || kind === "rd" || kind === "call" || kind === "fr" || kind === "dm" || kind === "gdm" || kind === "game") return modNet(kind, a, c3, d, topic);
     if (kind === "pic") { if (blobs[c3]) return; await take(d); if (blobs[c3]) emit("profiles", profilesView()); return; }
     if (kind === "prof" && a === mine) return ownProf(d);
     if (kind === "prof") { if (!d || !d.pk) return; const r = await verifyEnv("prof/" + a, d); if (!r || r.uid !== a || !r.body.p) return; const p = r.body.p; await take(d.bl); others[a] = { ...p, uid: a, nstyle: cleanStyle(p.nstyle), ek: okPk(p.ek) ? { x: p.ek.x, y: p.ek.y } : undefined, name: bad(p.name) ? "Member" : String(p.name || "").slice(0, 24), bio: show(String(p.bio || "").slice(0, 190)), cs: show(String(p.cs || "").slice(0, 60)), bd: bdOk(p.bd), pron: show(String(p.pron || "").slice(0, 20)), color: hexcol(p.color), bcol: hexcol(p.bcol), img: blobid(p.img), bimg: blobid(p.bimg), role: "", coins: 0, inv: [], bonusAt: 0, xp: Math.max(0, Math.min(1e7, p.xp | 0)) }; sv("others", others); emit("profiles", profilesView()); }
@@ -1301,7 +1301,7 @@ TICKS.headmod = [...TICKS.headadmin, "manage_roles"];
     const b = { k, ts: now(), ...f }, id = me.uid + "-" + now().toString(36) + hex(2); KIND[k](state(), me.uid, b, id, true);   // validate first: a refusal comes back as a normal error
     const env = await signEnv("g/" + id, b); await govIngest(id, env, bl, true); send("g/" + id, { ...env, bl: bl || {} }, true); return id;
   }
-  function addNot(kind, text) { const n = { id: hex(6), kind, text: String(text).slice(0, 300), ts: now(), read: false }; nots.unshift(n); nots.length = Math.min(nots.length, 100); sv("nots", nots); if (live) emit("notice", { kind, text: n.text, id: n.id, ts: n.ts }); }
+  function addNot(kind, text) { const n = { id: hex(6), kind, text: String(text).slice(0, 300), ts: now(), read: false }; nots.unshift(n); nots.length = Math.min(nots.length, 100); if (rdKnows(n)) n.read = true; sv("nots", nots); if (live && !n.read) emit("notice", { kind, text: n.text, id: n.id, ts: n.ts }); }
   function modEvents(id, fresh) {
     clearTimeout(claimCoins.t); claimCoins.t = setTimeout(claimCoins, 500);   // tell me about things that concern me, once, and refresh what the page shows
     if (!live) return; const S = state(); const recent = fresh || now() - gov[id].b.ts < 6 * 3600 * 1000;
@@ -1631,7 +1631,7 @@ TICKS.headmod = [...TICKS.headadmin, "manage_roles"];
       const ks = Object.keys(rxs); if (ks.length > 1500) delete rxs[ks[0]]; sv("rxs", rxs); send("rx/" + m.id + "/" + me.uid, await signEnv("rx/" + m.id + "/" + me.uid, { id: m.id, e: L }), true); emit("rx", { id: m.id, ch: m.ch, rx: rxView(m.id) }); return { ok: true }; },
     "/api/style": d => { me.nstyle = d.reset ? {} : cleanStyle(d); saveVault(); pubProfile(); emit("profiles", profilesView()); return { ok: true }; },
     "/api/notifs": () => ({ items: nots.slice(0, 60), unread: nots.filter(n => !n.read).length }),
-    "/api/notifs/read": d => { if (d.all) nots.forEach(n => n.read = true); else if (d.id) { const n = nots.find(x => x.id === d.id); if (n) n.read = true; } if (d.clear) { for (let i = nots.length - 1; i >= 0; i--) if (nots[i].read) nots.splice(i, 1); } sv("nots", nots); return { ok: true }; },
+    "/api/notifs/read": d => { if (d.all) nots.forEach(n => { if (!n.read) rdNote("nk", rdKey(n)); n.read = true; }); else if (d.id) { const n = nots.find(x => x.id === d.id); if (n) { n.read = true; rdNote("nk", rdKey(n)); } } if (d.clear) { for (let i = nots.length - 1; i >= 0; i--) if (nots[i].read) nots.splice(i, 1); } sv("nots", nots); return { ok: true }; },
     "/api/search": d => { const q = String(d.q || "").trim().slice(0, 60).toLowerCase(); if (q.length < 2) E4(400, "Type at least 2 characters."); const S = state(); const out = { messages: [], people: [], announcements: [] };
       for (const ch of CH) if (S.canSee(me.uid, ch)) for (const m of hist[ch] || []) if (S.canType(m.uid, ch, m.ts) && !m.deleted && !m.hidden && m.text && !S.removed[m.id] && m.text.toLowerCase().includes(q)) out.messages.push({ id: m.id, ch, uid: m.uid, text: m.text, ts: m.ts });
       out.messages = out.messages.sort((a, b) => b.ts - a.ts).slice(0, 25); out.people = liveList().filter(([, p]) => (p.name || "").toLowerCase().includes(q) || (p.handle || "").includes(q)).slice(0, 15).map(([u, p]) => ({ uid: u, name: p.name, handle: p.handle }));
@@ -1648,19 +1648,20 @@ TICKS.headmod = [...TICKS.headadmin, "manage_roles"];
     "/api/items/add": async d => { modGate(); const kind = String(d.kind || ""), img = kind === "game" ? "" : blobid(d.img); if (img && !blobs[img.slice(7)]) E4(400, "Choose the picture again."); if (img && blobs[img.slice(7)].length >= 600000) E4(400, "That picture is too big. Use one under 430 KB."); await govPub("shopadd", { kind, name: String(d.name || ""), price: Math.floor(+d.price), ...(kind === "game" ? { html: String(d.html || "") } : { img }) }, img ? { [img.slice(7)]: blobs[img.slice(7)] } : {}); return { ok: true }; },
     "/api/items/del": async d => { modGate(); await govPub("shopdel", { iid: String(d.id) }); return { ok: true }; },
     "/api/items/game": d => { const S = state(), x = S.items[String(d.id)]; if (!x || x.k !== "game") E4(404, "That game isn't here any more."); if (x.price && !me.inv.includes(x.id) && !bossRole(S, me.uid)) E4(403, "Get it in the Shop first."); return { html: x.html }; },
+    "/api/rd": d => { if (d.ch && CH.includes(String(d.ch))) rdNote("ch", String(d.ch)); if (d.ann) rdNote("ann"); return { ok: true }; },
     "/api/fr": () => frSets(),
     "/api/fr/req": async d => { let u; if (d.handle) { const h = String(d.handle).trim().toLowerCase().replace(/^@/, ""), c = claims[h]; if (!c) E4(404, "No one has that username."); u = c.uid; } else u = uref(d); if (u === me.uid || !known(u)) E4(400, "You can't friend that person."); if (blockedPair(u)) E4(403, "You can't send that request.");
       const F = myFr(), s0 = frSets(); if (s0.friends.includes(u)) E4(400, "You're already friends."); if (s0.outgoing.includes(u)) E4(400, "You already sent a request."); const was = s0.incoming.includes(u); F.e[u] = now(); delete F.x[u]; await pubFr(); if (!was) { /* the other person is told when they see it */ } return { ok: true, status: was ? "accepted" : "request" }; },
     "/api/fr/resp": async d => { const u = uref(d), F = myFr(); if (d.accept) { if (!frSets().incoming.includes(u)) E4(400, "Nothing to accept."); F.e[u] = now(); delete F.x[u]; } else { F.x[u] = now(); delete F.e[u]; } await pubFr(); return { ok: true }; },
     "/api/dm/list": async () => { const S = state(), convos = {}; for (const r of Object.values(dmraw).sort((a, b) => b.ts - a.ts)) { const p = r.from === me.uid ? r.to : r.from; if (convos[p]) { if (r.from !== me.uid && r.ts > (dmRead[p] || 0)) convos[p].unread++; continue; } const t = await dmDecrypt(r); convos[p] = { peer: p, text: t == null ? "(encrypted)" : show(t.slice(0, 80)), ts: r.ts, unread: r.from !== me.uid && r.ts > (dmRead[p] || 0) ? 1 : 0 }; }
       return { convos: [...Object.values(convos).filter(c => !S.gone[c.peer]), ...await gdmList()].sort((a, b) => b.ts - a.ts), can: S.rank(me.uid) >= RANKS.trusted && !S.sancAt(me.uid, "timeout", now()), people: Object.keys(userList()).filter(u => u !== me.uid && !S.gone[u] && S.rank(u) >= RANKS.trusted && others[u] && okPk(others[u].ek)) }; },
-    "/api/dm/msgs": async d => { const p = uref(d); dmRead[p] = now(); sv("dmread", dmRead); return { msgs: await dmThread(p), blocked: !!(myFr().b || {})[p] }; },
+    "/api/dm/msgs": async d => { const p = uref(d); dmRead[p] = now(); sv("dmread", dmRead); rdNote("dm", p); return { msgs: await dmThread(p), blocked: !!(myFr().b || {})[p] }; },
     "/api/game": d => gameSend(d),
     "/api/dm/send": async d => { const p = uref(d), S = state(); modGate(); if (S.rank(me.uid) < RANKS.trusted) E4(403, "Private messages unlock when you become Trusted (24 hours with no reported messages or bans)."); if (!known(p) || p === me.uid) E4(404, "No such person."); if (S.rank(p) < RANKS.trusted) E4(403, "That person can't receive private messages yet."); if (blockedPair(p)) E4(403, "You can't message this person.");
       const text = String(d.text || "").trim().slice(0, 500); if (!text) E4(400, "Empty message."); if (bad(text)) E4(400, "That has words the chat filter blocks. Mild swearing is ok, slurs and worse are not."); await ensureEk(); const k = await ecdhKey(p); if (!k) E4(503, "That person's encryption key hasn't reached you yet. Try again in a moment.");
       const id = me.uid + "-" + now().toString(36) + hex(2), iv = crypto.getRandomValues(new Uint8Array(12)), ct = await SUB.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(id) }, k, te.encode(text)), ck = convKey(me.uid, p), t = now(); const body = { id, from: me.uid, to: p, iv: b64(iv), ct: b64(ct), ts: t };
       const env = await signEnv("dm/" + ck + "/" + id, body); send("dm/" + ck + "/" + id, env, true); dmraw[id] = { id, from: me.uid, to: p, iv: body.iv, ct: body.ct, ts: t }; sv("dmraw", dmraw); emit("dm", { id, from: me.uid, to: p, text, ts: t }); return { ok: true }; },
-    "/api/gdm/msgs": async d => { const gid = String(d.gid || ""), last = gdmOf(gid).pop(); gdmRead[gid] = now(); sv("gdmread", gdmRead); return { msgs: await gdmThread(gid), members: last ? last.m : [] }; },
+    "/api/gdm/msgs": async d => { const gid = String(d.gid || ""), last = gdmOf(gid).pop(); gdmRead[gid] = now(); sv("gdmread", gdmRead); if (last) rdNote("gdm", gid); return { msgs: await gdmThread(gid), members: last ? last.m : [] }; },
     "/api/gdm/send": gdmSend,
     "/api/gdm/leave": async d => { const gid = String(d.gid || ""); if (!gdmOf(gid).length) E4(404, "You're not in that group."); await gdmSend({ gid, text: "(left the group)" }).catch(() => {}); gdmLeft[gid] = now(); sv("gdmleft", gdmLeft); return { ok: true }; },
     "/api/dm/block": async d => { const p = uref(d), F = myFr(); if (d.on) F.b[p] = now(); else delete F.b[p]; await pubFr(); return { ok: true }; },
@@ -1678,7 +1679,29 @@ TICKS.headmod = [...TICKS.headadmin, "manage_roles"];
   authed["/api/msg/delete"] = async d => { const m = findMsg(d.id); if (m && m.uid !== me.uid) { const S = state(); await govPub("rmmsg", { id: m.id, ch: m.ch, a: m.uid, why: String(d.reason || "").slice(0, 300), old: m.text || (m.img ? "[image]" : "") }); emit("del", { id: m.id, ch: m.ch, by: "mod" }); return { ok: true }; } return baseDelete(d); };
   const baseMsg = authed["/api/msg"]; authed["/api/msg"] = async d => { modGate(); return baseMsg(d); };
   function mentionCheck(e) { if (!live || !me || e.uid === me.uid) return; if (e.re && e.re.startsWith(me.uid + "-")) return addNot("mention", dsp(e.uid) + " replied to you in #" + e.ch + ": " + (unspoil(e.text) || "[image]").slice(0, 80)); if (!e.text) return; const re = new RegExp("@" + me.handle.replace(/[.]/g, "\\.") + "(?![a-z0-9_.])", "i"); if (re.test(e.text)) addNot("mention", dsp(e.uid) + " mentioned you in #" + e.ch + ": " + unspoil(e.text).slice(0, 80)); }
+  /* What I've already read, shared between my own devices. It's locked with the account's key, so only my devices can open it. */
+  const rdAll = ld("rdsync", {}); let rdT = 0;
+  const rdMine = () => rdAll[me.uid] || (rdAll[me.uid] = { ch: {}, dm: {}, gdm: {}, ann: 0, nk: {} });
+  const rdKey = n => n.kind + "|" + n.text;
+  function rdKnows(n) { if (!me) return false; const t = rdMine().nk[rdKey(n)]; return !!t && n.ts < t + 3 * 86400000; }
+  function rdLater() { clearTimeout(rdT); rdT = setTimeout(async () => { if (!me || !ses || !live) return; try {
+    const uid_ = me.uid, iv = crypto.getRandomValues(new Uint8Array(12)), ct = await SUB.encrypt({ name: "AES-GCM", iv, additionalData: te.encode("rd/" + uid_) }, ses.mk, te.encode(JSON.stringify(rdMine())));
+    if (!me || me.uid !== uid_) return; send("rd/" + uid_, await signEnv("rd/" + uid_, { iv: b64(iv), ct: b64(ct) }), true); } catch (e) {} }, 1200); }
+  function rdNote(k, id) { if (!me) return; const R_ = rdMine(); if (k === "ann") R_.ann = now(); else if (k === "nk") { R_.nk[id] = now(); const ks = Object.keys(R_.nk); if (ks.length > 200) ks.sort((x, y) => R_.nk[x] - R_.nk[y]).slice(0, ks.length - 200).forEach(x => delete R_.nk[x]); } else R_[k][id] = now(); sv("rdsync", rdAll); rdLater(); }
+  async function rdIngest(a, d) {
+    if (!me || !ses || a !== me.uid) return; const r = await verifyEnv("rd/" + a, d); if (!r || r.uid !== a || !r.body) return;
+    let x; try { x = JSON.parse(td.decode(await SUB.decrypt({ name: "AES-GCM", iv: unb64(r.body.iv), additionalData: te.encode("rd/" + a) }, ses.mk, unb64(r.body.ct)))); } catch (e) { return; }
+    const R_ = rdMine(), top_ = now() + 120000, num = v => typeof v === "number" && v > 0 && v < top_; let got = false, more = false;
+    for (const k of ["ch", "dm", "gdm", "nk"]) { const X = x[k] || {}; for (const i in X) if (num(X[i]) && !(R_[k][i] >= X[i])) { R_[k][i] = X[i]; got = true; } for (const i in R_[k]) if (!(X[i] >= R_[k][i])) more = true; }
+    if (num(x.ann) && x.ann > R_.ann) { R_.ann = x.ann; got = true; } else if (R_.ann > (x.ann || 0)) more = true;
+    if (more) rdLater();
+    for (const p in R_.dm) if (!(dmRead[p] >= R_.dm[p])) dmRead[p] = R_.dm[p];
+    for (const g in R_.gdm) if (!(gdmRead[g] >= R_.gdm[g])) gdmRead[g] = R_.gdm[g];
+    for (const n of nots) if (!n.read && rdKnows(n)) { n.read = true; got = true; }
+    if (!got) return; sv("rdsync", rdAll); sv("dmread", dmRead); sv("gdmread", gdmRead); sv("nots", nots); emit("rd", { ch: R_.ch, ann: R_.ann });
+  }
   async function modNet(kind, a, c3, d, topic) {   // network messages for this layer
+    if (kind === "rd") return rdIngest(a, d);
     if (kind === "g") return govIngest(a, d, d && d.bl, false);
     if (kind === "rx" && c3) { const r = await verifyEnv(topic, d); if (!r || r.uid !== c3 || !r.body || r.body.id !== a || !Array.isArray(r.body.e)) return; const L = r.body.e.filter(emojiOk).slice(0, 12); (rxs[a] = rxs[a] || {})[r.uid] = L; sv("rxs", rxs); emit("rx", { id: a, ch: "", rx: rxView(a) }); return; }
     if (kind === "fr") { const r = await verifyEnv(topic, d); if (!r || r.uid !== a || !r.body) return; const prev = frSets(); frs[a] = { e: mapOk(r.body.e), x: mapOk(r.body.x), b: mapOk(r.body.b) }; sv("frs", frs); const nw = frSets(); if (me && a !== me.uid) { if (nw.incoming.includes(a) && !prev.incoming.includes(a)) addNot("friend", dsp(a) + " sent you a friend request."); if (nw.friends.includes(a) && !prev.friends.includes(a) && prev.outgoing.includes(a)) addNot("friend", dsp(a) + " accepted your friend request."); } emit("fr", { ev: "sync" }); return; }
@@ -1869,6 +1892,9 @@ function start(){
   es.addEventListener("dm",e=>{const m=JSON.parse(e.data);window.dmIncoming?window.dmIncoming(m):dmRefresh()});
   es.addEventListener("channels",()=>{const before=chanKey(),ab=areaKey();load().then(()=>{if(S.page==="area"&&areaKey()!==ab){if((S.areas||[]).some(a=>a.id===S.area))areaView();else go("chat")}side();if(chanKey()!==before&&S.page==="chat")chatView()}).catch(()=>{})});
   es.addEventListener("pins",()=>loadPins());
+  es.addEventListener("rd",e=>{const d=JSON.parse(e.data),r=lsGet(readKey(),{});for(const ch in d.ch||{})if(!(r[ch]>=d.ch[ch])){r[ch]=d.ch[ch];UNREAD.delete(ch)}lsSet(readKey(),r);
+    if(d.ann>ANN.seen){ANN.seen=d.ann;localStorage.setItem("nx-ann-seen",ANN.seen);annCount()}
+    nfRefresh();dmRefresh();load().then(()=>{side();R()}).catch(()=>{})});
   es.addEventListener("seen",e=>{const d=JSON.parse(e.data);if(S.page==="chat"&&d.ch===S.ch)seenLoad(S.ch)});
   es.addEventListener("call",e=>callIn(JSON.parse(e.data)));
   es.addEventListener("vote",e=>{const d=JSON.parse(e.data),m=S.msgs.find(x=>x.id===d.id);if(m&&m.poll){m.votes=d.votes;msgsUpdate()}});
@@ -2378,13 +2404,14 @@ function menuGroup(rows){const waiting=(ANN.n||0)+(DMS.unread||0)+FR.incoming.le
 function catGroup(name,list,rows){const unread=list.some(c=>UNREAD.has(c.id)&&!isMuted(c.id));
   return foldGroup(name,"nx-cat-folded-"+name,unread?E("span",{class:"udot",title:"New messages"}):null,rows)}
 function side(){
-  rail();const s=$("#side");if(!s)return;const rk=myRank(),p=mine(),on=Object.keys(S.profiles).filter(i=>stOf(i)!=="offline").length,cats={};
+  rail();const s=$("#side");if(!s)return;const lst0=$(".lst",s),was=lst0?lst0.scrollTop:0;const rk=myRank(),p=mine(),on=Object.keys(S.profiles).filter(i=>stOf(i)!=="offline").length,cats={};
   CH.filter(c=>rk>=c.r).forEach(c=>(cats[c.cat]=cats[c.cat]||[]).push(c));
   const row=(ic,t,on_,fn,n)=>E("button",{class:"ch"+(on_?" on":"")+(n===true?" unread":""),onclick:fn},Ic(ic),E("span",{class:"lb",text:t}),n===true?E("span",{class:"udot",title:"New messages"}):n?E("span",{class:"cnt",text:n}):null);
   s.replaceChildren(E("div",{class:"sh"},E("b",{text:"NEXUS"}),E("span",{text:on+" online"})),
     E("div",{class:"lst"},menuGroup([row("user","My Profile",S.page==="settings",()=>go("settings")),S.chatx?row("save","Saved",S.page==="saved",()=>go("saved")):null,row("bag","Shop",S.page==="shop",()=>go("shop")),S.chatx&&CE.ok?row("coin","Giveaways",S.page==="gw",()=>go("gw"),GW.n):null,S.chatx&&CE.ok?row("cal","Events",S.page==="events",()=>go("events"),EV.n):null,CE.ok?[row("megaphone","Announcements",S.page==="ann",()=>go("ann"),ANN.n),row("mail","Messages",S.page==="messages",()=>go("messages"),DMS.unread),row("users","Friends",S.page==="friends",()=>go("friends"),FR.incoming.length),row("bell","Notifications",S.page==="notifs",()=>go("notifs"),NF.unread),row("search","Search",S.page==="search",()=>go("search"))]:null,S.mod&&S.mod.staff?row("shield","Staff",S.page==="staff",()=>go("staff")):null]),
       Object.entries(cats).map(([n,a])=>catGroup(n,a,[a.map((c,i)=>sortable(c,i,a,muteMark(c.id,row(c.r||chInfo(c.id).limited?"lock":"hash",c.id,S.page==="chat"&&S.ch===c.id,()=>{S.ch=c.id;go("chat")},UNREAD.has(c.id)&&!isMuted(c.id)||null)))),S.chatx&&bossCan("channels")?row("plus","Add channel",false,channelDialog):null,S.chatx&&bossCan("channels")&&a.length>1?row("chevron",S.sorting?"Done reordering":"Reorder channels",!!S.sorting,()=>{S.sorting=!S.sorting;side()}):null])),...areaRows(row)),
     E("div",{class:"up"},AV(p,32,uid,()=>show(uid)),E("div",{class:"ui"},E("b",{text:p.name}),E("small",{text:p.cs||stTxt(uid)})),E("button",{class:"ic",title:"User Settings","aria-label":"User Settings",onclick:()=>go("settings")},Ic("gear"))));
+  if(was)$(".lst",s).scrollTop=was;
 }
 function kicked(why){tok="";try{localStorage.removeItem("nx-tok")}catch(e){}gate("This account was removed by the Owner or a Co-Owner."+(why?" Reason: "+why:""))}
 // the search box stays put while the list under it redraws, so typing is never interrupted
@@ -2394,10 +2421,11 @@ function mem(){
   const g={owner:[],coowner:[],headmod:[],headadmin:[],mod:[],admin:[],trial:[],trusted:[],online:[],offline:[]},T={owner:"Owner",coowner:"Co-Owners",admin:"Admins",headadmin:"Head Admins",headmod:"Head Moderators",mod:"Moderators",trial:"Trial Moderators",trusted:"Trusted",online:"Online",offline:"Offline"};
   const want=memQ.trim().toLowerCase().replace(/^@/,""),found=i=>!want||[S.profiles[i].name,S.profiles[i].handle].some(x=>String(x||"").toLowerCase().includes(want));
   Object.keys(S.profiles).filter(i=>!S.profiles[i].gone&&found(i)).sort((a,b)=>S.profiles[a].name.localeCompare(S.profiles[b].name)).forEach(i=>{const o=stOf(i)!=="offline",r=roleOf(i);g[o?(RC[r]?r:"online"):"offline"].push(i)});
-  let list=$("#memlist");
+  let list=$("#memlist");const mwas=[m.scrollTop,list?list.scrollTop:0];
   if(!list||list.parentNode!==m){list=E("div",{id:"memlist"});m.replaceChildren(E("input",{id:"memq",type:"search",placeholder:"Search people","aria-label":"Search people",autocomplete:"off",value:memQ,oninput:e=>{memQ=e.target.value;mem()}}),list)}
   list.replaceChildren(...Object.keys(g).filter(k=>g[k].length).map(k=>[E("h5",{text:T[k]+" — "+g[k].length}),g[k].map(i=>{const p=S.profiles[i],r=roleOf(i);
     return E("div",{class:"mr"+(k==="offline"?" off":""),onclick:()=>show(i)},AV(p,32,i),E("div",{class:"mn"},nameSpan(p,r&&k!=="offline"?RC[r]:"",{}),p.cs&&k!=="offline"?E("small",{class:"cs",text:p.cs}):null))})]).flat(Infinity));
+  m.scrollTop=mwas[0];list.scrollTop=mwas[1];
   if(want&&!list.childElementCount)list.append(E("p",{class:"mut",style:"padding:8px",text:"No one found."}));
 }
 
@@ -2489,7 +2517,8 @@ const chanKey=()=>JSON.stringify([CH.map(c=>[c.id,c.topic]),chInfo(S.ch)]);
 function setChannels(){const all=[...BASE_CH,...(S.custom||[]).map(c=>({id:c.id,cat:"CHAT",r:0,topic:c.topic||""})).filter(c=>!BASE_CH.some(b=>b.id===c.id))].filter(c=>chInfo(c.id).see);
   const at=c=>{const i=(S.chorder||[]).indexOf(c.id);return i<0?999:i};all.sort((a,b)=>at(a)-at(b));   // the Owner's order; new channels go last
   CH.splice(0,CH.length,...all.map(c=>({...c,topic:(chInfo(c.id).cfg||{}).topic||c.topic})));if(CH.length&&!CH.some(c=>c.id===S.ch))S.ch=CH[0].id}
-const readKey=()=>"nx-read-"+uid,markRead=ch=>{const r=lsGet(readKey(),{});r[ch]=Date.now();lsSet(readKey(),r)};
+const readKey=()=>"nx-read-"+uid,markRead=ch=>{const r=lsGet(readKey(),{});r[ch]=Date.now();lsSet(readKey(),r);
+  const t=markRead.t||(markRead.t={});if(S.chatx&&!t[ch])t[ch]=setTimeout(()=>{delete t[ch];api("/api/rd",{ch}).catch(()=>{})},800)};
 function seeLatest(latest){const r=lsGet(readKey(),{});for(const ch in latest){if(r[ch]===undefined)r[ch]=Date.now();else if(latest[ch]>r[ch]&&!(S.page==="chat"&&S.ch===ch))UNREAD.add(ch)}lsSet(readKey(),r)}
 function ping(){if(localStorage.getItem("nx-sound")==="0")return;try{const a=ping.a||(ping.a=new AudioContext());a.resume();[[660,0],[880,.11]].forEach(([f,w])=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+w;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.25)});ping.count=(ping.count||0)+1}catch(e){}}
 function heard(m){if(m.uid===uid||(S.profiles[m.uid]||{}).gone)return;
@@ -2590,6 +2619,11 @@ const toNewest=()=>{const b=$("#msgs");if(b)b.scrollTop=b.scrollHeight;jumpShow(
 function bigPic(src){const box=E("div",{class:"bigpic",role:"dialog","aria-label":"Picture",tabindex:"-1"},E("img",{src,alt:"Picture, full size"})),close=()=>{box.remove();document.removeEventListener("keydown",esc,true)},esc=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};
   box.addEventListener("click",close);document.addEventListener("keydown",esc,true);document.body.append(box);box.focus()}
 document.addEventListener("click",e=>{const i=e.target.closest&&e.target.closest('img.mi[alt="Uploaded image"],img.svimg');if(i)bigPic(i.src)});
+// puts the new rows in, but leaves every row that hasn't changed exactly where it is, so the list doesn't jump
+function keepKids(b,out){const id=n=>n.outerHTML,pool=new Map();for(const c of b.children){const k=id(c);(pool.get(k)||pool.set(k,[]).get(k)).push(c)}
+  const want=out.map(n=>{const l=pool.get(id(n));return l&&l.length?l.shift():n}),keep=new Set(want);
+  for(const c of [...b.childNodes])if(!keep.has(c))c.remove();
+  want.forEach((n,i)=>{if(b.children[i]!==n)b.insertBefore(n,b.children[i]||null)})}
 function msgsUpdate(){
   const b=$("#msgs");if(!b)return;const near=b.scrollHeight-b.scrollTop-b.clientHeight<120,out=[];let pm=null,pd="";newFind();
   if(SEEN.ch!==S.ch){SEEN.ch=S.ch;SEEN.map={};seenLoad(S.ch)}const mineLast=[...S.msgs].reverse().find(m=>String(m.uid)===String(uid)&&!m.deleted);
@@ -2598,7 +2632,9 @@ function msgsUpdate(){
     if(m.bday){out.push(bdayEl(m));pm=null;continue}
     if(m.id===NEWL.id&&NEWL.ch===S.ch){out.push(E("div",{class:"newline",id:"newline"},E("span",{text:"New messages"})));pm=null}
     out.push(msgEl(m,pm&&!m.re&&pm.uid===m.uid&&m.ts-pm.ts<3e5));pm=m;if(m===mineLast){const sl_=seenLine(m);if(sl_)out.push(sl_)}}
-  b.replaceChildren(...(out.length?out:[E("p",{class:"mut",style:"padding:0 16px",text:"This is the start of #"+S.ch+". Say hi!"})]));
+  const was=b.scrollTop,same=b.dataset.ch===S.ch;b.dataset.ch=S.ch;
+  keepKids(b,out.length?out:[E("p",{class:"mut",style:"padding:0 16px",text:"This is the start of #"+S.ch+". Say hi!"})]);
+  if(same&&!near)b.scrollTop=was;
   const line=NEWL.jump&&b.querySelector("#newline");
   if(line){NEWL.jump=false;b.scrollTop+=line.getBoundingClientRect().top-b.getBoundingClientRect().top-8}
   else if(near){b.scrollTop=b.scrollHeight;b.querySelectorAll("img").forEach(i=>i.addEventListener("load",()=>{b.scrollTop=b.scrollHeight},{once:true}))}
@@ -2854,7 +2890,7 @@ async function annPage(){
   const body=E("div"),M=$("#main"),fill=(...k)=>body.replaceChildren(...k.flat(Infinity).filter(Boolean));
   M.replaceChildren(E("div",{class:"top"},ttl("megaphone","Announcements")),E("div",{class:"page"},body));
   let r;try{r=await api("/api/ann",{})}catch(e){fill(E("p",{class:"mut",text:e.message}));return}
-  ANN.seen=Date.now();localStorage.setItem("nx-ann-seen",ANN.seen);ANN.n=0;side();
+  ANN.seen=Date.now();localStorage.setItem("nx-ann-seen",ANN.seen);ANN.n=0;api("/api/rd",{ann:true}).catch(()=>{});side();
   const edit=a=>{const t=E("input",{maxlength:100,placeholder:"Title",value:a?a.title:""}),b=E("textarea",{rows:6,maxlength:3000,placeholder:"Write the announcement…"}),pin=E("input",{type:"checkbox",style:"width:auto",checked:!!(a&&a.pinned)}),m=E("div",{class:"err"});b.value=a?a.body:"";
     let pic=a&&a.img||"";const shot=E("div",{class:"annpic"});
     const show=()=>shot.replaceChildren(...[pic?E("img",{class:"mi",src:pic,alt:"Picture for this announcement"}):null,E("div",{class:"row"},E("label",{class:"btn sec"},pic?"Change picture":"Add a picture",E("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;m.textContent="";try{const u=await img(f,1000,0,.8);if(u){pic=u;show()}}catch(x){m.textContent="Could not use that picture."}}})),pic?E("button",{class:"btn sec",text:"Remove picture",onclick:()=>{pic="";show()}}):null)].filter(Boolean));show();
