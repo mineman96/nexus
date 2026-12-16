@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS check</title></head>
+<body style="font:18px system-ui,sans-serif;background:#1e1f22;color:#fff;padding:24px;line-height:1.6">
+<h2>NEXUS check</h2><div id="o">Running...</div>
+<script>
+var o=document.getElementById("o"),L=[];
+function add(n,v){L.push(n+": "+v);o.innerHTML=L.join("<br>")+"<br><br>Take a photo of this screen and send it to me."}
+add("Browser",navigator.userAgent);
+add("Page address",location.href);
+var t={"?. and ??":"var a=null;a?.b??1","class fields":"class A{x=1}","regex lookbehind":"/(?<=a)b/","BigInt":"1n","async iteration":"(async function*(){})","??=":"var a;a??=1"};
+for(var k in t){try{new Function(t[k]);add(k,"ok")}catch(e){add(k,"NOT SUPPORTED")}}
+try{localStorage.setItem("t","1");add("storage","ok")}catch(e){add("storage","BLOCKED")}
+add("crypto",window.crypto&&crypto.subtle?"ok":"missing");
+add("EventSource",typeof EventSource);
+["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"].forEach(function(u){
+ try{var w=new WebSocket(u,"mqtt"),d=0;w.onopen=function(){d=1;add(u,"connected");w.close()};w.onerror=function(){if(!d){d=1;add(u,"BLOCKED or failed")}};setTimeout(function(){if(!d)add(u,"no answer after 10s")},10000)}catch(e){add(u,"error "+e.message)}});
+["https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js","https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"].forEach(function(u){var s=document.createElement("script");s.src=u;s.onload=function(){add(u.split("/")[2],"ok")};s.onerror=function(){add(u.split("/")[2],"BLOCKED")};document.head.appendChild(s)});
+</script></body></html>
